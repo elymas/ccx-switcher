@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# ccx — launch Claude Code with GLM (Z.AI) backend, à la `moai glm/cc/cg`.
+set -euo pipefail
+
+ENV_FILE="$HOME/.ccx/.env.glm"
+BASE_URL="https://api.z.ai/api/anthropic"
+
+die() { echo "ccx: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+ccx — Claude Code launcher (GLM backend)
+
+  ccx glm setup <api-key>   Save GLM key to ~/.ccx/.env.glm (one-time)
+  ccx glm   [-- claude-args] All-GLM: main session runs on Z.AI GLM
+  ccx cc    [-- claude-args] Claude only (no GLM)
+  ccx cg    [-- claude-args] Hybrid: leader=Claude, teammates=GLM (needs tmux)
+
+All modes exec `claude --dangerously-skip-permissions`. Extra args pass through.
+EOF
+}
+
+load_key() {
+  [ -f "$ENV_FILE" ] || die "no key. run: ccx glm setup <api-key>"
+  # shellcheck disable=SC1090
+  set -a; source "$ENV_FILE"; set +a
+  [ -n "${GLM_API_KEY:-}" ] || die "GLM_API_KEY empty in $ENV_FILE"
+}
+
+# Inject GLM env into the CURRENT environment (used by `glm`).
+export_glm_env() {
+  export ANTHROPIC_BASE_URL="$BASE_URL"
+  export ANTHROPIC_AUTH_TOKEN="$GLM_API_KEY"
+  export ANTHROPIC_DEFAULT_OPUS_MODEL="glm-5.2[1m]"
+  export ANTHROPIC_DEFAULT_SONNET_MODEL="glm-5.2[1m]"
+  export ANTHROPIC_DEFAULT_HAIKU_MODEL="glm-4.5-air"   # ponytail: moai default; small/fast tier
+  export DISABLE_PROMPT_CACHING=1                       # Z.AI proxy has no prompt caching
+  export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000
+}
+
+# Same vars, but pushed onto a tmux SESSION so new panes (teammates) inherit them.
+setenv_glm_tmux() {
+  tmux setenv ANTHROPIC_BASE_URL "$BASE_URL"
+  tmux setenv ANTHROPIC_AUTH_TOKEN "$GLM_API_KEY"
+  tmux setenv ANTHROPIC_DEFAULT_OPUS_MODEL "glm-5.2[1m]"
+  tmux setenv ANTHROPIC_DEFAULT_SONNET_MODEL "glm-5.2[1m]"
+  tmux setenv ANTHROPIC_DEFAULT_HAIKU_MODEL "glm-4.5-air"
+  tmux setenv DISABLE_PROMPT_CACHING 1
+  tmux setenv CLAUDE_CODE_AUTO_COMPACT_WINDOW 1000000
+}
+
+launch_claude() { exec claude --dangerously-skip-permissions "$@"; }
+
+cmd="${1:-}"; [ $# -gt 0 ] && shift || true
+case "$cmd" in
+  glm)
+    if [ "${1:-}" = "setup" ]; then
+      key="${2:-}"; [ -n "$key" ] || die "usage: ccx glm setup <api-key>"
+      mkdir -p "$HOME/.ccx"
+      umask 177
+      printf '# GLM API Key for ccx\nGLM_API_KEY=%s\n' "$key" > "$ENV_FILE"
+      chmod 600 "$ENV_FILE"
+      echo "ccx: saved key to $ENV_FILE"
+      exit 0
+    fi
+    load_key; export_glm_env
+    echo "ccx: all-GLM mode (Z.AI). main session -> glm-5.2[1m]" >&2
+    launch_claude "$@"
+    ;;
+  cc)
+    echo "ccx: Claude-only mode" >&2
+    launch_claude "$@"
+    ;;
+  cg)
+    [ -n "${TMUX:-}" ] || die "cg needs tmux. start tmux, then: ccx cg"
+    load_key; setenv_glm_tmux
+    echo "ccx: hybrid mode. leader=Claude, new tmux panes (teammates)=GLM" >&2
+    launch_claude "$@"   # leader: real Claude (no GLM in this pane's env)
+    ;;
+  ""|-h|--help|help) usage ;;
+  *) usage; die "unknown command: $cmd" ;;
+esac

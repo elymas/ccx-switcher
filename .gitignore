@@ -1,0 +1,4 @@
+# never commit secrets / runtime state
+.env.glm
+.env
+.ccx/
