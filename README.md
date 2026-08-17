@@ -52,11 +52,13 @@ All modes launch `claude --dangerously-skip-permissions`.
 |---------|-------|
 | `ANTHROPIC_BASE_URL` | `https://api.z.ai/api/anthropic` |
 | `ANTHROPIC_AUTH_TOKEN` | your `GLM_API_KEY` |
-| `ANTHROPIC_DEFAULT_OPUS_MODEL` | `glm-5.2[1m]` |
-| `ANTHROPIC_DEFAULT_SONNET_MODEL` | `glm-5.2[1m]` |
-| `ANTHROPIC_DEFAULT_HAIKU_MODEL` | `glm-4.5-air` |
-| `DISABLE_PROMPT_CACHING` | `1` (Z.AI proxy has no prompt caching) |
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `1000000` |
+| `ANTHROPIC_DEFAULT_OPUS_MODEL` | `glm-5.3` |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` | `glm-5.3` |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL` | `glm-4.7` |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `1000000` (glm-5.3 is natively 1M context) |
+
+`glm-5.3` takes no `[1m]` suffix — the Z.AI API rejects `glm-5.3[1m]` with error 1214
+on a standard API key, and the plain id already serves 1M context.
 
 Claude Code maps its opus/sonnet/haiku tiers to these GLM models. In `cg` mode the
 same vars are pushed onto the tmux session (`tmux setenv`) so newly spawned panes
