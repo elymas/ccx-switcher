@@ -34,6 +34,7 @@ export_glm_env() {
   export ANTHROPIC_DEFAULT_OPUS_MODEL="glm-5.3"
   export ANTHROPIC_DEFAULT_SONNET_MODEL="glm-5.3"
   export ANTHROPIC_DEFAULT_HAIKU_MODEL="glm-4.7"        # small/fast tier
+  unset DISABLE_PROMPT_CACHING                          # clear stale value from shell rc
   export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000        # glm-5.3 is natively 1M context
 }
 
