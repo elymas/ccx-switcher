@@ -31,19 +31,19 @@ load_key() {
 export_glm_env() {
   export ANTHROPIC_BASE_URL="$BASE_URL"
   export ANTHROPIC_AUTH_TOKEN="$GLM_API_KEY"
-  export ANTHROPIC_DEFAULT_OPUS_MODEL="glm-5.3"
-  export ANTHROPIC_DEFAULT_SONNET_MODEL="glm-5.3"
+  export ANTHROPIC_DEFAULT_OPUS_MODEL="glm-5.4[1m]"
+  export ANTHROPIC_DEFAULT_SONNET_MODEL="glm-5.4[1m]"
   export ANTHROPIC_DEFAULT_HAIKU_MODEL="glm-5.3-flash"  # small/fast tier
   unset DISABLE_PROMPT_CACHING                          # clear stale value from shell rc
-  export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000        # glm-5.3 is natively 1M context
+  export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000        # match the [1m] context window
 }
 
 # Same vars, but pushed onto a tmux SESSION so new panes (teammates) inherit them.
 setenv_glm_tmux() {
   tmux setenv ANTHROPIC_BASE_URL "$BASE_URL"
   tmux setenv ANTHROPIC_AUTH_TOKEN "$GLM_API_KEY"
-  tmux setenv ANTHROPIC_DEFAULT_OPUS_MODEL "glm-5.3"
-  tmux setenv ANTHROPIC_DEFAULT_SONNET_MODEL "glm-5.3"
+  tmux setenv ANTHROPIC_DEFAULT_OPUS_MODEL "glm-5.4[1m]"
+  tmux setenv ANTHROPIC_DEFAULT_SONNET_MODEL "glm-5.4[1m]"
   tmux setenv ANTHROPIC_DEFAULT_HAIKU_MODEL "glm-5.3-flash"
   tmux setenv -u DISABLE_PROMPT_CACHING   # clear stale value in long-lived tmux sessions
   tmux setenv CLAUDE_CODE_AUTO_COMPACT_WINDOW 1000000
@@ -64,7 +64,7 @@ case "$cmd" in
       exit 0
     fi
     load_key; export_glm_env
-    echo "ccx: all-GLM mode (Z.AI). main session -> glm-5.3" >&2
+    echo "ccx: all-GLM mode (Z.AI). main session -> glm-5.4[1m]" >&2
     launch_claude "$@"
     ;;
   cc)

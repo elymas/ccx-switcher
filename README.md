@@ -52,13 +52,14 @@ All modes launch `claude --dangerously-skip-permissions`.
 |---------|-------|
 | `ANTHROPIC_BASE_URL` | `https://api.z.ai/api/anthropic` |
 | `ANTHROPIC_AUTH_TOKEN` | your `GLM_API_KEY` |
-| `ANTHROPIC_DEFAULT_OPUS_MODEL` | `glm-5.3` |
-| `ANTHROPIC_DEFAULT_SONNET_MODEL` | `glm-5.3` |
-| `ANTHROPIC_DEFAULT_HAIKU_MODEL` | `glm-4.7` |
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `1000000` (glm-5.3 is natively 1M context) |
+| `ANTHROPIC_DEFAULT_OPUS_MODEL` | `glm-5.4[1m]` |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` | `glm-5.4[1m]` |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL` | `glm-5.3-flash` |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `1000000` |
 
-`glm-5.3` takes no `[1m]` suffix — the Z.AI API rejects `glm-5.3[1m]` with error 1214
-on a standard API key, and the plain id already serves 1M context.
+The `[1m]` suffix is a Claude Code convention: it strips the suffix before sending
+(`glm-5.4` goes over the wire) and treats the context window as 1M, which matches
+GLM-5.4's native 1M context. Sending `glm-5.4[1m]` literally to the API fails (1211, Unknown Model).
 
 Claude Code maps its opus/sonnet/haiku tiers to these GLM models. In `cg` mode the
 same vars are pushed onto the tmux session (`tmux setenv`) so newly spawned panes
@@ -68,6 +69,10 @@ inherit GLM, while the leader pane stays on real Claude.
 
 - `--dangerously-skip-permissions` skips all permission prompts. Use only in
   trusted directories.
+- GLM-5.4 is served only on the GLM Coding Plan (Lite/Pro/Max). The pay-as-you-go
+  API does not offer it yet; with such a key, switch back to `glm-5.3[1m]`.
+- GLM-5.4 maps Claude Code `/effort` to thinking depth (default `max`).
+  Use `/effort low` for small tasks to avoid long reasoning loops.
 - Z.AI enforces low concurrency (≈1–3 in-flight requests on paid tiers).
 - `cg` only sets up the environment. Spawning teammates is Claude Code's team
   feature, not this script.
