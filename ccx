@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ccx — launch Claude Code with GLM (Z.AI) backend, à la `moai glm/cc/cg`.
+# ccx — launch Claude Code with an optional GLM (Z.AI) backend.
 set -euo pipefail
 
 ENV_FILE="$HOME/.ccx/.env.glm"
@@ -14,7 +14,6 @@ ccx — Claude Code launcher (GLM backend)
   ccx glm setup <api-key>   Save GLM key to ~/.ccx/.env.glm (one-time)
   ccx glm   [-- claude-args] All-GLM: main session runs on Z.AI GLM
   ccx cc    [-- claude-args] Claude only (no GLM)
-  ccx cg    [-- claude-args] Hybrid: leader=Claude, teammates=GLM (needs tmux)
 
 All modes exec `claude --dangerously-skip-permissions`. Extra args pass through.
 EOF
@@ -38,17 +37,6 @@ export_glm_env() {
   export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000        # match the [1m] context window
 }
 
-# Same vars, but pushed onto a tmux SESSION so new panes (teammates) inherit them.
-setenv_glm_tmux() {
-  tmux setenv ANTHROPIC_BASE_URL "$BASE_URL"
-  tmux setenv ANTHROPIC_AUTH_TOKEN "$GLM_API_KEY"
-  tmux setenv ANTHROPIC_DEFAULT_OPUS_MODEL "glm-5.4[1m]"
-  tmux setenv ANTHROPIC_DEFAULT_SONNET_MODEL "glm-5.4[1m]"
-  tmux setenv ANTHROPIC_DEFAULT_HAIKU_MODEL "glm-5.3-flash"
-  tmux setenv -u DISABLE_PROMPT_CACHING   # clear stale value in long-lived tmux sessions
-  tmux setenv CLAUDE_CODE_AUTO_COMPACT_WINDOW 1000000
-}
-
 launch_claude() { exec claude --dangerously-skip-permissions "$@"; }
 
 cmd="${1:-}"; [ $# -gt 0 ] && shift || true
@@ -70,12 +58,6 @@ case "$cmd" in
   cc)
     echo "ccx: Claude-only mode" >&2
     launch_claude "$@"
-    ;;
-  cg)
-    [ -n "${TMUX:-}" ] || die "cg needs tmux. start tmux, then: ccx cg"
-    load_key; setenv_glm_tmux
-    echo "ccx: hybrid mode. leader=Claude, new tmux panes (teammates)=GLM" >&2
-    launch_claude "$@"   # leader: real Claude (no GLM in this pane's env)
     ;;
   ""|-h|--help|help) usage ;;
   *) usage; die "unknown command: $cmd" ;;

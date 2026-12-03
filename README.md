@@ -1,8 +1,7 @@
 # ccx — Claude Code backend switcher
 
-A tiny launcher that runs **Claude Code** with a **GLM (Z.AI)** backend, mirroring
-`moai glm` / `moai cc` / `moai cg`. One bash script, no dependencies beyond
-`claude` (and `tmux` for hybrid mode).
+A Bash script that launches **Claude Code** with the **GLM (Z.AI)** backend or
+your existing Claude Code configuration. It requires the `claude` CLI.
 
 ## Install
 
@@ -28,7 +27,6 @@ Stored at `~/.ccx/.env.glm` (chmod 600) as `GLM_API_KEY=...`.
 ```bash
 ccx glm        # All-GLM: main session runs on Z.AI GLM
 ccx cc         # Claude only (no GLM)
-ccx cg         # Hybrid: leader = Claude, teammates = GLM (must run inside tmux)
 ```
 
 Extra args pass straight through to `claude`:
@@ -39,12 +37,6 @@ ccx cc /some/project          # any claude arg
 ```
 
 All modes launch `claude --dangerously-skip-permissions`.
-
-| Command | Main session | tmux panes (teammates) | tmux required |
-|---------|--------------|------------------------|---------------|
-| `ccx cc`  | Claude  | Claude | no  |
-| `ccx glm` | **GLM** | GLM    | no  |
-| `ccx cg`  | Claude  | **GLM** | yes |
 
 ## What GLM mode injects
 
@@ -61,9 +53,7 @@ The `[1m]` suffix is a Claude Code convention: it strips the suffix before sendi
 (`glm-5.4` goes over the wire) and treats the context window as 1M, which matches
 GLM-5.4's native 1M context. Sending `glm-5.4[1m]` literally to the API fails (1211, Unknown Model).
 
-Claude Code maps its opus/sonnet/haiku tiers to these GLM models. In `cg` mode the
-same vars are pushed onto the tmux session (`tmux setenv`) so newly spawned panes
-inherit GLM, while the leader pane stays on real Claude.
+Claude Code maps its opus/sonnet/haiku tiers to these GLM models.
 
 ## Notes
 
@@ -74,8 +64,6 @@ inherit GLM, while the leader pane stays on real Claude.
 - GLM-5.4 maps Claude Code `/effort` to thinking depth (default `max`).
   Use `/effort low` for small tasks to avoid long reasoning loops.
 - Z.AI enforces low concurrency (≈1–3 in-flight requests on paid tiers).
-- `cg` only sets up the environment. Spawning teammates is Claude Code's team
-  feature, not this script.
 
 ## License
 
