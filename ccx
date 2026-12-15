@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ccx — launch Claude Code with an optional GLM (Z.AI) backend.
+# ccx — launch Claude Code with native settings, GLM or local Ollama.
 set -euo pipefail
 
 ENV_FILE="$HOME/.ccx/.env.glm"
@@ -9,13 +9,15 @@ die() { echo "ccx: $*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-ccx — Claude Code launcher (GLM backend)
+ccx — Claude Code launcher
 
   ccx glm setup <api-key>   Save GLM key to ~/.ccx/.env.glm (one-time)
   ccx glm   [-- claude-args] All-GLM: main session runs on Z.AI GLM
-  ccx cc    [-- claude-args] Claude only (no GLM)
+  ccx cc    [-- claude-args] Existing Claude configuration
+  ccx ollama [code|review|quick|vision] [-- claude-args]  Local (default: code)
+  ccx ollama list           Show local profiles and model IDs
 
-All modes exec `claude --dangerously-skip-permissions`. Extra args pass through.
+glm and cc skip permission prompts. ollama keeps Claude's permission settings.
 EOF
 }
 
@@ -37,10 +39,70 @@ export_glm_env() {
   export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000        # match the [1m] context window
 }
 
-launch_claude() { exec claude --dangerously-skip-permissions "$@"; }
+launch_claude() {
+  if [ "${1:-}" = -- ]; then shift; fi
+  exec claude --dangerously-skip-permissions "$@"
+}
+
+# Keep profile names, tags and descriptions together. Compatible with Bash 3.2.
+profiles() {
+  cat <<'EOF'
+code    huihui_ai/Qwen3.6-abliterated:35b             Coding (default)
+review  orcarouter/Qwen4-35B-A3B-abliterated:latest    Code review
+quick   goekdenizguelmez/JOSIEFIED-Qwen3:8b-q8_0      Short tasks
+vision  orcarouter/Qwen3.8-27B-Uncensored:q6_K        Screenshots
+EOF
+}
+
+launch_ollama() {
+  local profile=code name model description arg
+  case "${1:-}" in
+    list) profiles; return ;;
+    help|-h|--help) usage; return ;;
+    ""|-*) ;;
+    *) profile=$1; shift ;;
+  esac
+  if [ "${1:-}" = -- ]; then shift; fi
+  for arg in "$@"; do
+    case "$arg" in
+      --) break ;;
+      --model|--model=*|--fallback-model|--fallback-model=*)
+        die "choose a profile instead of $arg (ccx ollama list)" ;;
+    esac
+  done
+  while read -r name model description; do
+    if [ "$name" = "$profile" ]; then break; fi
+  done < <(profiles)
+  [ "$name" = "$profile" ] || die "unknown profile: $profile (ccx ollama list)"
+
+  command -v claude >/dev/null || die "claude CLI not found"
+  command -v ollama >/dev/null || die "ollama CLI not found"
+  export OLLAMA_HOST=http://127.0.0.1:11434
+  ollama list >/dev/null || die "cannot reach $OLLAMA_HOST. Start Ollama or run: ollama serve"
+  ollama show "$model" >/dev/null || die "check model installation: ollama pull $model"
+
+  unset GLM_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+  unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+  export ANTHROPIC_BASE_URL="$OLLAMA_HOST" ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_API_KEY=""
+  export ANTHROPIC_MODEL="$model"
+  export ANTHROPIC_DEFAULT_OPUS_MODEL="$model" ANTHROPIC_DEFAULT_SONNET_MODEL="$model"
+  export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model" ANTHROPIC_DEFAULT_FABLE_MODEL="$model"
+  export CLAUDE_CODE_SUBAGENT_MODEL="$model" CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
+  # Claude can report 1M for these IDs regardless of Ollama's allocation.
+  # 100000 is Claude's minimum window. Request earlier compaction on the 8B.
+  if [ "$profile" = quick ]; then
+    export CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000 CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=25
+    export CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192 CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS=8192
+  else
+    export CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000
+  fi
+  echo "ccx: $profile -> $model ($OLLAMA_HOST)" >&2
+  exec claude --model "$model" "$@"
+}
 
 cmd="${1:-}"; [ $# -gt 0 ] && shift || true
 case "$cmd" in
+  ollama) launch_ollama "$@" ;;
   glm)
     if [ "${1:-}" = "setup" ]; then
       key="${2:-}"; [ -n "$key" ] || die "usage: ccx glm setup <api-key>"
